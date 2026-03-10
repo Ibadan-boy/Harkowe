@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { DNA } from "react-loader-spinner";
+import { signOut } from "firebase/auth";
 import { collection, getDocs, setDoc, doc, deleteDoc, updateDoc, query, where } from "firebase/firestore";
 import { db } from "../services/firebase";
 import { Link, useNavigate } from "react-router-dom";
@@ -56,35 +58,7 @@ export default function AllWritings() {
     return () => unsubscribe();
   }, []);
 
-  // Create a new writing
-  // const handleNewWriting = async () => {
-  //   try {
-  //     const auth = getAuth();
-  //     const user = auth.currentUser;
-  //     if (!user) return;
-
-  //     const newId = generateSpectacularID();
-
-  //     const newDoc = {
-  //       title: "Untitled",
-  //       content: "",
-  //       updatedAt: new Date(),
-  //       docID: newId,
-  //       userId: user.uid, // Link document to logged-in user
-  //     };
-
-  //     // Save to Firestore
-  //     await setDoc(doc(db, "documents", newId), newDoc);
-
-  //     // Immediately add to local state so it appears in the UI
-  //     setWritings((prev) => [{ id: newId, ...newDoc }, ...prev]);
-
-  //     navigate(`/editor/${newId}`);
-  //   } catch (error) {
-  //     console.error("Error creating new writing:", error);
-  //   }
-  // };
-
+  
  const onNewWriting = async () => {
     try {
       const newDoc = await handleNewWriting(navigate);
@@ -105,6 +79,19 @@ export default function AllWritings() {
       console.error("Error deleting writing:", error);
     }
   };
+
+  // Log out user
+  const handleLogout = async () => {
+    setLoading(true);
+    try{
+      await signOut(getAuth());
+      navigate("/signup");
+    } catch (error) {
+      console.error("Error logging out:", error);
+    } finally {
+      setLoading(false);
+    }
+  }
 
   // Rename a writing
   const handleRename = async (id) => {
@@ -131,10 +118,16 @@ export default function AllWritings() {
 
   if (loading) {
     return (
-      <div className="flex justify-center items-center min-h-screen bg-emerald-900">
-        <p className="text-green-200 text-lg animate-pulse">
-          Loading your writings...
-        </p>
+      <div className="flex justify-center items-center h-screen bg-emerald-900">
+        <DNA
+        visible={true}
+        height={90}
+        width={90}
+        ariaLabel="dna-loading"
+        wrapperClass="dna-wrapper"
+        wrapperStyle={{}}
+        dnaColorOne="#48A111"
+        dnaColorTwo="#25671E"/>
       </div>
     );
   }
@@ -143,13 +136,20 @@ export default function AllWritings() {
     <div className="min-h-screen bg-emerald-900 text-green-50 p-6">
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-3xl font-bold text-green-300">My Writings</h1>
-        <button
+        <div className="flex gap-4">
+          <button
           onClick={onNewWriting}
           className="flex items-center gap-2 bg-green-600 hover:bg-green-500 text-white px-4 py-2 rounded-lg transition"
-        >
+          >
           <Plus size={18} />
           New Writing
-        </button>
+          </button>
+
+          <button onClick={handleLogout} className="bg-green-600 hover:bg-green-500 text-white px-4 py-2 rounded-lg transition">
+            Log out
+          </button>
+        </div>
+        
       </div>
 
       {writings.length === 0 ? (

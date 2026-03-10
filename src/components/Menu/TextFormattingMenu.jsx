@@ -6,7 +6,7 @@ export default function TextFormattingMenu({ editor }) {
     rounded-full border border-gray-300
     text-gray-600 bg-white shadow-sm
     transition-all duration-200
-    hover:ring-2 hover:ring-slate-200 hover:text-black
+    hover:ring-2 hover:ring-slate-200 hover:text-black hover:bg-green-300
   `;
 
   return (

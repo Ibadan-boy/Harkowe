@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { auth, googleProvider, appleProvider } from "../services/firebase";
+import { DNA } from "react-loader-spinner";
 import {
   signInWithPopup,
   signInWithEmailAndPassword,
@@ -66,27 +67,17 @@ export default function Login() {
   return (
     <div className="flex justify-center items-center min-h-screen bg-green-800 p-4">
       {loading ? (
-        <div className="flex flex-col items-center gap-4">
-          <div className="flex gap-2">
-            {[0, 0.2, 0.4].map((delay, i) => (
-              <motion.span
-                key={i}
-                style={{
-                  width: "10px",
-                  height: "10px",
-                  backgroundColor: "#86efac", // Tailwind's green-300
-                  borderRadius: "50%"
-                }}
-                animate={{ y: ["0%", "-50%"] }}
-                transition={{
-                  y: { duration: 0.4, repeat: Infinity, ease: "easeOut" },
-                  delay
-                }}
-              />
-            ))}
-          </div>
-          <p className="text-green-300 font-medium">Signing you in...</p>
-        </div>
+        <div className="flex justify-center items-center h-screen ">
+          <DNA
+          visible={true}
+          height={90}
+          width={90}
+          ariaLabel="dna-loading"
+          wrapperClass="dna-wrapper"
+          wrapperStyle={{}}
+          dnaColorOne="#48A111"
+          dnaColorTwo="#25671E"/>
+      </div>
       ) : (
         <div className="bg-green-700 rounded-2xl shadow-xl p-6 max-w-sm w-full">
           <h1 className="text-2xl text-green-400 font-bold text-center mb-6">
@@ -105,7 +96,7 @@ export default function Login() {
               required
             />
 
-            <div className="flex gap-2">
+            <div className="relative w-full">
               <input
               type={showPassword ? "text" : "password"}
               placeholder="Password"
@@ -115,7 +106,7 @@ export default function Login() {
               required
             />
             <span
-              className="right-2 transform cursor-pointer m-auto"
+               className="absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer"
               onClick={showPasswordToggle}
             >
               {showPassword ? (
