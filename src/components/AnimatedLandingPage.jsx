@@ -9,7 +9,7 @@ export default function AnimatedLanding({ onCTA = () => {}, ctaText = 'Get Start
   const navigate = useNavigate();
 
   function handleCTA() {
-    navigate("/signup");
+    navigate("/onboarding");
   }
 
   return (

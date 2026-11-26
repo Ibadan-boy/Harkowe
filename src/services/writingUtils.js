@@ -1,36 +1,63 @@
-import { getAuth } from "firebase/auth";
-import { setDoc, doc } from "firebase/firestore";
-import { db } from "../services/firebase"; // Adjust the path to your Firebase config
-import generateSpectacularID from "../services/generateID";
 
-const handleNewWriting = async (navigate) => {
-  try {
-    const auth = getAuth();
-    const user = auth.currentUser;
-    if (!user) return;
+import { getCsrfToken } from "./csrfToken";
 
-    const newId = generateSpectacularID();
+const API_URL = "http://localhost:3000";
 
-    const newDoc = {
-      title: "Untitled",
-      content: "",
-      updatedAt: new Date(),
-      docID: newId,
-      userId: user.uid, // Link document to logged-in user
-    };
+// Reusable API request function
+async function writingRequest(url, method = "GET", data = null) {
+  const csrfToken = method === "GET" ? null : await getCsrfToken();
 
-    // Save to Firestore
-    await setDoc(doc(db, "documents", newId), newDoc);
+  const response = await fetch(`${API_URL}${url}`, {
+    method,
+    credentials: "include",
+    headers: {
+      ...(data && { "Content-Type": "application/json" }),
+      ...(csrfToken && { "X-CSRF-Token": csrfToken }),
+    },
+    ...(data && { body: JSON.stringify(data) }),
+  });
 
-    // Navigate to the new document's editor
-    navigate(`/editor/${newId}`);
-    
-    // Return the new document data for local state updates if needed
-    return { id: newId, ...newDoc };
-  } catch (error) {
-    console.error("Error creating new writing:", error);
-    throw error; // Let the calling component handle errors
+  const result = await response.json().catch(() => ({}));
+
+  if (!response.ok) {
+    throw new Error(
+      result.errors?.join(", ") ||
+      result.message ||
+      result.error ||
+      "Request failed"
+    );
   }
-};
 
-export default handleNewWriting;
+  return result;
+}
+
+// Fetch all writings associated with a user
+export async function fetchUserWritings() {
+  return writingRequest("/fetch_writing");
+}
+
+// Delete a user's writing
+export async function deleteUserWriting(writingId) {
+  return writingRequest(`/delete_writing/${writingId}`, "DELETE");
+}
+
+// Create a new writing
+export async function createWriting() {
+  const result = await writingRequest("/writings", "POST", {
+    title: "Untitled",
+    content: {
+      type: "doc",
+      content: [{ type: "paragraph" }],
+    },
+    status: "draft",
+  });
+
+  return result.writing;
+}
+
+// Save an existing writing
+export async function saveToBackend(writingId, writingData) {
+  return writingRequest(`/writings/${writingId}`, "PATCH", {
+    writingData,
+  });
+}

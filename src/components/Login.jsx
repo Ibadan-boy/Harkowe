@@ -1,171 +1,109 @@
 import { useState } from "react";
-import { motion } from "framer-motion";
-import { auth, googleProvider, appleProvider } from "../services/firebase";
-import { DNA } from "react-loader-spinner";
-import {
-  signInWithPopup,
-  signInWithEmailAndPassword,
-  createUserWithEmailAndPassword
-} from "firebase/auth";
+import FormInput from "./UI/FormInput";
 import { useNavigate } from "react-router-dom";
 import { EyeClosed, Eye } from "lucide-react";
+import { getCsrfToken } from "../services/csrfToken";
 
 export default function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [isSignUp, setIsSignUp] = useState(false);
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  const navigate = useNavigate();
+  const [errors, setErrors] = useState({});
+  const [serverError, setServerError] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
+  const navigate = useNavigate()
 
-  const handleGoogle = async () => {
-    setLoading(true);
-    try {
-      await signInWithPopup(auth, googleProvider);
-      navigate("/allwritings");
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleApple = async () => {
-    setLoading(true);
-    try {
-      await signInWithPopup(auth, appleProvider);
-      navigate("/allwritings");
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const showPasswordToggle = () => {
-    setShowPassword(!showPassword);
-  };
-
-  const handleEmailAuth = async (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    setLoading(true);
-    try {
-      if (isSignUp) {
-        await createUserWithEmailAndPassword(auth, email, password);
-      } else {
-        await signInWithEmailAndPassword(auth, email, password);
+    setServerError("");
+
+    const newErrors = {};
+    if (!email.includes("@")) newErrors.email = "Enter a valid email";
+    if (password.length < 8) {
+      newErrors.password = "Must be at least 8 characters";
+    }
+    setErrors(newErrors);
+
+    // stop here if the form is invalid
+    if (Object.keys(newErrors).length > 0) return;
+
+    setIsLoading(true);
+    const csrfToken = await getCsrfToken();
+    if (csrfToken){
+    
+      try {
+        const response = await fetch("http://localhost:3000/login", {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json",
+            "X-CSRF-Token": csrfToken,
+          },
+          body: JSON.stringify({ 
+                  email_address: email,
+                  password: password,
+          }),
+        });
+
+        const result = await response.json().catch(() => ({}));
+
+        if (!response.ok) {
+          setServerError(result.message || "Login failed. Please try again.");
+          return;
+        }
+        
+        navigate('/allwritings')
+      
+      } catch (error) {
+        console.error("Request failed", error);
+        setServerError("Could not reach the server. Please try again.");
+      } finally {
+        setIsLoading(false);
       }
-      navigate("/allwritings");
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setLoading(false);
     }
   };
+
+  const passwordIcon = showPassword ? (
+    <EyeClosed className="text-white" size={18} />
+  ) : (
+    <Eye className="text-white" size={18} />
+  );
 
   return (
-    <div className="flex justify-center items-center min-h-screen bg-green-800 p-4">
-      {loading ? (
-        <div className="flex justify-center items-center h-screen ">
-          <DNA
-          visible={true}
-          height={90}
-          width={90}
-          ariaLabel="dna-loading"
-          wrapperClass="dna-wrapper"
-          wrapperStyle={{}}
-          dnaColorOne="#48A111"
-          dnaColorTwo="#25671E"/>
-      </div>
-      ) : (
-        <div className="bg-green-700 rounded-2xl shadow-xl p-6 max-w-sm w-full">
-          <h1 className="text-2xl text-green-400 font-bold text-center mb-6">
-            {isSignUp ? "Create Account" : "Sign In"}
-          </h1>
+    <form
+      onSubmit={handleSubmit}
+      className="mx-auto flex max-w-md flex-col gap-4 p-6"
+    >
+      <p className="mb-4 text-xl font-bold">
+        Log into your element and start writing...
+      </p>
 
-          {error && <p className="text-red-300 text-sm mb-4">{error}</p>}
+      <FormInput
+        label="Email"
+        type="email"
+        value={email}
+        onChange={(e) => setEmail(e.target.value)}
+        error={errors.email}
+      />
 
-          <form className="flex flex-col gap-4" onSubmit={handleEmailAuth}>
-            <input
-              type="email"
-              placeholder="Email"
-              className="border-2 border-gray-300 rounded-lg p-3 w-full"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-            />
+      <FormInput
+        label="Password"
+        type= { showPassword ? "text":"password" }
+        value={password}
+        onChange={(e) => setPassword(e.target.value)}
+        error={errors.password}
+        icon = {passwordIcon}
+        onIconClick = { () => setShowPassword((prev) => !prev ) }
+      />
 
-            <div className="relative w-full">
-              <input
-              type={showPassword ? "text" : "password"}
-              placeholder="Password"
-              className="border-2 border-gray-300 rounded-lg p-3 w-full"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-            />
-            <span
-               className="absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer"
-              onClick={showPasswordToggle}
-            >
-              {showPassword ? (
-                <EyeClosed className="text-green-500" />
-              ) : (
-                <Eye className="text-green-500" />
-              )}
-            </span>
-            </div>
-            
-            <button
-              type="submit"
-              className="bg-green-500 text-white py-3 rounded-lg font-medium hover:bg-green-600 transition"
-            >
-              {isSignUp ? "Sign Up" : "Sign In"}
-            </button>
-          </form>
+      {serverError && <p className="text-sm text-red-600">{serverError}</p>}
 
-          <div className="flex items-center my-4">
-            <div className="flex-grow h-px bg-green-300"></div>
-            <span className="px-3 text-green-500 text-sm">or</span>
-            <div className="flex-grow h-px bg-green-300"></div>
-          </div>
-
-          <button
-            onClick={handleGoogle}
-            className="w-full border border-green-600 text-green-300 py-3 rounded-lg flex justify-center items-center gap-2 hover:bg-green-600"
-          >
-            <img
-              src="https://www.svgrepo.com/show/475656/google-color.svg"
-              alt="Google"
-              className="w-5 h-5"
-            />
-            Continue with Google
-          </button>
-
-          <button
-            onClick={handleApple}
-            className="w-full border border-green-600 text-green-300 py-3 rounded-lg flex justify-center items-center gap-2 mt-2 hover:bg-green-600"
-          >
-            <img
-              src="https://upload.wikimedia.org/wikipedia/commons/f/fa/Apple_logo_black.svg"
-              alt="Apple"
-              className="w-5 h-5"
-            />
-            Continue with Apple
-          </button>
-
-          <p className="text-sm text-center mt-4">
-            {isSignUp ? "Already have an account?" : "Don't have an account?"}{" "}
-            <button
-              onClick={() => setIsSignUp(!isSignUp)}
-              className="text-green-300 hover:underline"
-            >
-              {isSignUp ? "Sign In" : "Sign Up"}
-            </button>
-          </p>
-        </div>
-      )}
-    </div>
+      <button
+        type="submit"
+        disabled={isLoading}
+        className="rounded-lg bg-green-600 px-4 py-2 font-medium text-white hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-60"
+      >
+        {isLoading ? "Signing in..." : "Sign in"}
+      </button>
+    </form>
   );
 }

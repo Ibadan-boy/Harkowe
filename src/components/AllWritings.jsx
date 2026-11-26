@@ -1,133 +1,125 @@
+
 import { useEffect, useState } from "react";
 import { DNA } from "react-loader-spinner";
-import { signOut } from "firebase/auth";
-import { collection, getDocs, setDoc, doc, deleteDoc, updateDoc, query, where } from "firebase/firestore";
-import { db } from "../services/firebase";
+import { getCsrfToken } from "../services/csrfToken";
+import {
+  fetchUserWritings,
+  createWriting,
+  deleteUserWriting,
+} from "../services/writingUtils";
 import { Link, useNavigate } from "react-router-dom";
 import { MoreVertical, Plus } from "lucide-react";
-import { getAuth, onAuthStateChanged } from "firebase/auth";
-import handleNewWriting from "../services/writingUtils";
+
 
 export default function AllWritings() {
   const [writings, setWritings] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [openMenuId, setOpenMenuId] = useState(null); // Tracks which writing's menu is open
+  const [serverError, setServerError] = useState("");
+  const [openMenuId, setOpenMenuId] = useState(null);
+
   const navigate = useNavigate();
 
-  // Listen for auth state changes and fetch writings when user is logged in
+  // Fetch writings belonging to the authenticated user
   useEffect(() => {
-    const auth = getAuth();
-
-    const unsubscribe = onAuthStateChanged(auth, async (user) => {
-      if (!user) {
-        // User is not logged in
-        setWritings([]);
-        setLoading(false);
-        return;
-      }
-
+    const loadWritings = async () => {
       try {
         setLoading(true);
 
-        // Query Firestore to get only documents belonging to the current user
-        const writingsQuery = query(
-          collection(db, "documents"),
-          where("userId", "==", user.uid)
-        );
-
-        const querySnapshot = await getDocs(writingsQuery);
-
-        const docsData = querySnapshot.docs.map((doc) => {
-          const data = doc.data();
-          return {
-            id: doc.id,
-            ...data,
-            updatedAt: data.updatedAt?.toDate ? data.updatedAt.toDate() : null,
-          };
-        });
-
-        setWritings(docsData);
+        const data = await fetchUserWritings();
+        setWritings(data);
       } catch (error) {
         console.error("Error fetching writings:", error);
+        setServerError("Could not fetch your writings.");
       } finally {
         setLoading(false);
       }
-    });
+    };
 
-    // Clean up the auth listener when component unmounts
-    return () => unsubscribe();
+    loadWritings();
   }, []);
 
-  
- const onNewWriting = async () => {
+  // Create a new writing
+  const onNewWriting = async () => {
+    setLoading(true);
+
     try {
-      const newDoc = await handleNewWriting(navigate);
-      if (newDoc) {
-        setWritings((prev) => [newDoc, ...prev]);
-      }
+      const newWriting = await createWriting();
+
+      setWritings((prev) => [newWriting, ...prev]);
+
+      navigate(`/allwritings/editor/${newWriting.document_id}`);
     } catch (error) {
-      // Error is already logged in handleNewWriting
+      console.error("Error creating new writing:", error);
+      setServerError(error.message);
+    } finally {
+      setLoading(false);
     }
   };
 
   // Delete a writing
-  const handleDelete = async (id) => {
+  const handleDelete = async (documentId) => {
     try {
-      await deleteDoc(doc(db, "documents", id));
-      setWritings((prev) => prev.filter((w) => w.id !== id));
+      await deleteUserWriting(documentId);
+
+      // Remove the deleted writing from frontend state
+      setWritings((prev) =>
+        prev.filter((writing) => writing.document_id !== documentId)
+      );
+
+      setOpenMenuId(null);
     } catch (error) {
       console.error("Error deleting writing:", error);
+      setServerError(error.message || "Could not delete writing.");
     }
   };
 
   // Log out user
   const handleLogout = async () => {
     setLoading(true);
-    try{
-      await signOut(getAuth());
-      navigate("/signup");
+
+    try {
+      const csrfToken = await getCsrfToken();
+
+      const response = await fetch("http://localhost:3000/logout", {
+        method: "DELETE",
+        credentials: "include",
+        headers: {
+          "X-CSRF-Token": csrfToken,
+        },
+      });
+
+      const result = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        throw new Error(result.message || "Failed to log out");
+      }
+
+      setWritings([]);
+      navigate("/onboarding");
     } catch (error) {
       console.error("Error logging out:", error);
+      setServerError(error.message);
     } finally {
       setLoading(false);
     }
-  }
+  };
 
   // Rename a writing
-  const handleRename = async (id) => {
-    const newTitle = prompt("Enter new title:");
-    if (newTitle) {
-      try {
-        await updateDoc(doc(db, "documents", id), { title: newTitle });
-        setWritings((prev) =>
-          prev.map((w) => (w.id === id ? { ...w, title: newTitle } : w))
-        );
-      } catch (error) {
-        console.error("Error renaming writing:", error);
-      }
-    }
-  };
-
-  // Share a writing link
-  const handleShare = (id) => {
-    const link = `${window.location.origin}/editor/${id}`;
-    navigator.clipboard.writeText(link).then(() => {
-      alert("Link copied to clipboard!");
-    });
-  };
+  
 
   if (loading) {
     return (
       <div className="flex justify-center items-center h-screen bg-emerald-900">
         <DNA
-        visible={true}
-        height={90}
-        width={90}
-        ariaLabel="dna-loading"
-        wrapperClass="dna-wrapper"
-        wrapperStyle={{}}
-        dnaColorOne="#48A111"
-        dnaColorTwo="#25671E"/>
+          visible={true}
+          height={90}
+          width={90}
+          ariaLabel="dna-loading"
+          wrapperClass="dna-wrapper"
+          wrapperStyle={{}}
+          dnaColorOne="#48A111"
+          dnaColorTwo="#25671E"
+        />
       </div>
     );
   }
@@ -135,22 +127,31 @@ export default function AllWritings() {
   return (
     <div className="min-h-screen bg-emerald-900 text-green-50 p-6">
       <div className="flex justify-between items-center mb-6">
-        <h1 className="text-3xl font-bold text-green-300">My Writings</h1>
+        <h1 className="text-3xl font-bold text-green-300">
+          My Writings
+        </h1>
+
         <div className="flex gap-4">
           <button
-          onClick={onNewWriting}
-          className="flex items-center gap-2 bg-green-600 hover:bg-green-500 text-white px-4 py-2 rounded-lg transition"
+            onClick={onNewWriting}
+            className="flex items-center gap-2 bg-green-600 hover:bg-green-500 text-white px-4 py-2 rounded-lg transition"
           >
-          <Plus size={18} />
-          New Writing
+            <Plus size={18} />
+            New Writing
           </button>
 
-          <button onClick={handleLogout} className="bg-green-600 hover:bg-green-500 text-white px-4 py-2 rounded-lg transition">
+          <button
+            onClick={handleLogout}
+            className="bg-green-600 hover:bg-green-500 text-white px-4 py-2 rounded-lg transition"
+          >
             Log out
           </button>
         </div>
-        
       </div>
+
+      {serverError && (
+        <p className="text-red-300 mb-4">{serverError}</p>
+      )}
 
       {writings.length === 0 ? (
         <p className="text-center text-green-400">
@@ -160,34 +161,38 @@ export default function AllWritings() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
           {writings.map((writing) => (
             <div
-              key={writing.id}
+              key={writing.document_id}
               className="relative overflow-visible p-4 bg-emerald-900 rounded-xl shadow-md hover:shadow-lg hover:bg-emerald-800 transition transform hover:-translate-y-1"
             >
-              {/* Three dots menu button */}
               <button
                 className="absolute top-3 right-3 p-1 rounded-full hover:bg-emerald-700 transition"
                 onClick={() =>
-                  setOpenMenuId(openMenuId === writing.id ? null : writing.id)
+                  setOpenMenuId(
+                    openMenuId === writing.document_id
+                      ? null
+                      : writing.document_id
+                  )
                 }
               >
                 <MoreVertical className="w-5 h-5 text-green-200" />
               </button>
 
-              {/* Dropdown Menu */}
-              {openMenuId === writing.id && (
+              {openMenuId === writing.document_id && (
                 <div className="absolute top-10 right-3 bg-emerald-800 border border-emerald-700 rounded-lg shadow-lg z-10 w-32">
                   <button
-                    onClick={() => handleDelete(writing.id)}
+                    onClick={() => handleDelete(writing.document_id)}
                     className="block w-full text-left px-4 py-2 hover:bg-emerald-700"
                   >
                     Delete
                   </button>
+
                   <button
                     onClick={() => handleRename(writing.id)}
                     className="block w-full text-left px-4 py-2 hover:bg-emerald-700"
                   >
                     Rename
                   </button>
+
                   <button
                     onClick={() => handleShare(writing.id)}
                     className="block w-full text-left px-4 py-2 hover:bg-emerald-700"
@@ -197,13 +202,14 @@ export default function AllWritings() {
                 </div>
               )}
 
-              <Link to={`/editor/${writing.id}`}>
+              <Link to={`/allwritings/editor/${writing.document_id}`}>
                 <h2 className="text-xl font-semibold text-green-200 mb-2 truncate">
                   {writing.title || "Untitled"}
                 </h2>
-                {writing.updatedAt && (
+
+                {writing.updated_at && (
                   <p className="text-green-400 text-sm">
-                    Updated: {writing.updatedAt.toLocaleDateString()}
+                    Updated: {new Date(writing.updated_at).toLocaleDateString()}
                   </p>
                 )}
               </Link>
@@ -214,4 +220,3 @@ export default function AllWritings() {
     </div>
   );
 }
-

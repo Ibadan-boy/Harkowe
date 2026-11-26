@@ -1,56 +1,65 @@
+
 import { useState, useEffect } from "react";
 import { useParams } from "react-router-dom";
-import { doc, getDoc, setDoc } from "firebase/firestore";
 import MyEditor from "./MyEditor";
 import Header from "./Header";
-import { db } from "../services/firebase";
 
 export default function AllEditor() {
   const { id } = useParams();
+
   const [title, setTitle] = useState("");
+  const [content, setContent] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [isNew, setIsNew] = useState(false); // Track if doc is new
 
   useEffect(() => {
-    const fetchDoc = async () => {
+    const fetchWriting = async () => {
       if (!id) return;
 
       try {
-        const docRef = doc(db, "documents", id);
-        const snapshot = await getDoc(docRef);
+        const response = await fetch(
+          `http://localhost:3000/writings/${id}`,
+          {
+            method: "GET",
+            credentials: "include",
+          }
+        );
 
-        if (snapshot.exists()) {
-          // Existing document
-          const data = snapshot.data();
-          setTitle(data.title || "");
-          setIsNew(false);
-        } else {
-          //create new document in Firestore
-          await setDoc(docRef, {
-            title: "",
-            content: "",
-            updatedAt: new Date()
-          });
-          setIsNew(true);
+        if (!response.ok) {
+          throw new Error("Failed to fetch writing");
         }
+
+        const data = await response.json();
+        // Store the retrieved writing
+        setTitle(data.title || "");
+        setContent(data.content);
+
       } catch (err) {
-        console.error("Error loading document:", err);
+        console.error("Error loading writing:", err);
       } finally {
         setLoading(false);
       }
     };
 
-    fetchDoc();
+    fetchWriting();
   }, [id]);
 
   if (loading) {
-    return <p>Loading...</p>;
+    return <p>Loading your writing...</p>;
   }
 
   return (
     <>
-      <Header title={title} setTitle={setTitle} docID={id} isNew={isNew} />
-      <MyEditor title={title} docID={id} />
+      <Header
+        title={title}
+        setTitle={setTitle}
+        docID={id}
+      />
+
+      <MyEditor
+        title={title}
+        docID={id}
+        content={content}
+      />
     </>
   );
 }
