@@ -186,7 +186,7 @@ export default function AllWritings() {
                     Delete
                   </button>
 
-                  <button
+                  {/* <button
                     onClick={() => handleRename(writing.id)}
                     className="block w-full text-left px-4 py-2 hover:bg-emerald-700"
                   >
@@ -198,7 +198,7 @@ export default function AllWritings() {
                     className="block w-full text-left px-4 py-2 hover:bg-emerald-700"
                   >
                     Share
-                  </button>
+                  </button> */}
                 </div>
               )}
 
