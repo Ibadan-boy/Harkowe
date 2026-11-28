@@ -38,7 +38,7 @@ export default function TitleHeader({ title, setTitle, docID, isNew }) {
   };
 
   return (
-    <div className="w-fit px-2 sm:px-4 py-1">
+    <div className="w-full px-0 py-1">
       {isEditing ? (
         <input
           ref={inputRef}

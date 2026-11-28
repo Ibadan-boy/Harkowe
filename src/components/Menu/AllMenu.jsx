@@ -6,7 +6,8 @@ import Insert from "./Insert";
 import Utilities from "./Utilities";
 import { useNavigate } from "react-router-dom";
 import GoHome from "./GoHome";
-//import AddNewWriting from "./AddNewWriting";
+
+
 
 export default function AllMenu({ editor, onWordCount, onRemoveBorder, enabled, onToggle }) {
   const [showMenu, setShowMenu] = useState(false);
@@ -16,7 +17,6 @@ export default function AllMenu({ editor, onWordCount, onRemoveBorder, enabled, 
   if (!editor) return null;
 
   function goHome() {
-    console.log('Clicked Home');
     navigate('/allwritings');
   }
 
